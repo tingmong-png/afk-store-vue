@@ -190,6 +190,10 @@ async function continueToOrder() {
 >
   {{ savingOrder ? 'Creating Order...' : 'Continue' }}
 </button>
+
+<p v-if="orderError" role="alert" class="error">
+  {{ orderError }}
+</p>
 </div>
       </section>
 
