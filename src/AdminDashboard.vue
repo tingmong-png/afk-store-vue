@@ -185,11 +185,35 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
 </template>
 
       <template v-else-if="activeTab === 'Payments'">
-        <section class="content-card">
-          <h2>Payment Verification</h2>
-          <p>Payment proof review will be connected in the next step.</p>
-        </section>
-      </template>
+  <section class="content-card">
+    <h2>Payment Verification</h2>
+
+    <p v-if="loading">Loading payments...</p>
+
+    <p v-else-if="error" class="error-message">
+      {{ error }}
+    </p>
+
+    <div
+      v-else-if="orders.filter(order => order.status === 'Pending Verification').length === 0"
+    >
+      <p>No payments waiting for verification.</p>
+    </div>
+
+    <div
+      v-for="order in orders.filter(order => order.status === 'Pending Verification')"
+      :key="order.id"
+      class="payment-review"
+    >
+      <h3>{{ order.order_code }}</h3>
+      <p>Roblox: {{ order.roblox_username }}</p>
+      <p>Package: {{ order.package_robux }} Robux</p>
+      <p>Amount: ${{ Number(order.amount).toFixed(2) }}</p>
+      <p>Status: {{ order.status }}</p>
+      <p>Payment: {{ order.payment_method }}</p>
+    </div>
+  </section>
+</template>
 
       <template v-else-if="activeTab === 'Store Settings'">
         <section class="content-card">
@@ -379,5 +403,23 @@ header h1 {
 .error-message {
   color: #ff829e;
   margin: 15px 0;
+}
+.payment-review {
+  background: #111229;
+  border: 1px solid #302b50;
+  border-radius: 14px;
+  padding: 20px;
+  margin-top: 18px;
+}
+
+.payment-review h3 {
+  color: #65dfff;
+  margin-bottom: 14px;
+}
+
+.payment-review p {
+  color: #c3c5e7;
+  margin: 9px 0;
+  font-size: 14px;
 }
 </style>
