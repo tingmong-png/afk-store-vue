@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto'
 // AFK Store - Supabase URL configuration refresh
 export default async (req) => {
     const headers = {
@@ -49,6 +50,11 @@ export default async (req) => {
       }
   
       const amount = Number(packageRobux) / 100
+      const paymentUpdateToken = randomBytes(32).toString('hex')
+
+const paymentUpdateTokenHash = createHash('sha256')
+  .update(paymentUpdateToken)
+  .digest('hex')
       const supabaseUrl = process.env.SUPABASE_URL
       const supabaseKey = process.env.SUPABASE_SECRET_KEY
   
@@ -68,6 +74,7 @@ export default async (req) => {
           },
           body: JSON.stringify({
             order_code: orderCode,
+            payment_update_token: paymentUpdateTokenHash,
             roblox_username: robloxUsername,
             roblox_user_id: robloxUserId || null,
             display_name: displayName || null,
@@ -90,7 +97,16 @@ export default async (req) => {
       return new Response(
         JSON.stringify({
           success: true,
-          order: result[0],
+          order: {
+            order_code: result[0].order_code,
+            roblox_username: result[0].roblox_username,
+            display_name: result[0].display_name,
+            package_robux: result[0].package_robux,
+            amount: result[0].amount,
+            status: result[0].status,
+            created_at: result[0].created_at,
+          },
+          paymentUpdateToken,
         }),
         { status: 201, headers }
       )

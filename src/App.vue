@@ -9,10 +9,13 @@ const account = ref(null)
 const selectedPackage = ref(null)
 const showOrderConfirmation = ref(false)
 const orderId = ref('')
+const paymentUpdateToken = ref('')
 const orderStatus = ref('Pending Payment')
 const selectedPayment = ref('')
 const savingOrder = ref(false)
 const orderError = ref('')
+const savingPayment = ref(false)
+const paymentError = ref('')
 async function searchAccount() {
   const name = username.value.trim().replace(/^@/, '')
   error.value = ''
@@ -86,6 +89,7 @@ async function continueToOrder() {
     }
 
     orderId.value = data.order.order_code
+    paymentUpdateToken.value = data.paymentUpdateToken
     orderStatus.value = data.order.status
     selectedPayment.value = ''
     showOrderConfirmation.value = true
@@ -95,7 +99,42 @@ async function continueToOrder() {
     savingOrder.value = false
   }
 }
+async function selectPaymentMethod(method) {
+  if (method !== 'ABA Bank') return
 
+  savingPayment.value = true
+  paymentError.value = ''
+
+  try {
+    const response = await fetch(
+      '/.netlify/functions/update-payment-method',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          orderCode: orderId.value,
+          paymentMethod: method,
+          paymentUpdateToken: paymentUpdateToken.value,
+        }),
+      }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Unable to save payment method.')
+    }
+
+    selectedPayment.value = data.paymentMethod
+    orderStatus.value = data.status
+  } catch (err) {
+    paymentError.value = err.message || 'Unable to save payment method.'
+  } finally {
+    savingPayment.value = false
+  }
+}
 </script>
 
 <template>
@@ -225,16 +264,19 @@ async function continueToOrder() {
   <h3>Choose Your Payment Method</h3>
 
   <button
-    :class="{ selected: selectedPayment === 'ABA Bank' }"
-    @click="selectedPayment = 'ABA Bank'"
-  >
-    🏦 ABA Bank
-  </button>
+  :class="{ selected: selectedPayment === 'ABA Bank' }"
+  @click="selectPaymentMethod('ABA Bank')"
+  :disabled="savingPayment"
+>
+  {{ savingPayment ? 'Saving...' : '🏦 ABA Bank' }}
+</button>
 
   <button disabled class="coming-soon">
   📱 KHQR — Coming Soon
 </button>
-
+<p v-if="paymentError" role="alert" class="error">
+  {{ paymentError }}
+</p>
   <div v-if="selectedPayment" class="payment-selected">
     <p>Selected Payment Method</p>
     <strong>{{ selectedPayment }}</strong>
