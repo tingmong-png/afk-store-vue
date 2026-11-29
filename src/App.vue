@@ -16,6 +16,10 @@ const savingOrder = ref(false)
 const orderError = ref('')
 const savingPayment = ref(false)
 const paymentError = ref('')
+const proofFile = ref(null)
+const uploadingProof = ref(false)
+const proofError = ref('')
+const proofSuccess = ref('')
 async function searchAccount() {
   const name = username.value.trim().replace(/^@/, '')
   error.value = ''
@@ -135,6 +139,61 @@ async function selectPaymentMethod(method) {
     savingPayment.value = false
   }
 }
+
+async function uploadPaymentProof() {
+  proofError.value = ''
+  proofSuccess.value = ''
+
+  if (!selectedPayment.value) {
+    proofError.value = 'Please select ABA Bank first.'
+    return
+  }
+
+  if (!proofFile.value) {
+    proofError.value = 'Please choose a payment screenshot.'
+    return
+  }
+
+  const file = proofFile.value
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+
+  if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+    proofError.value = 'Choose a JPEG, PNG, or WebP image up to 5 MB.'
+    return
+  }
+
+  uploadingProof.value = true
+
+  try {
+    const formData = new FormData()
+    formData.append('orderCode', orderId.value)
+    formData.append('paymentUpdateToken', paymentUpdateToken.value)
+    formData.append('proof', file)
+
+    const response = await fetch(
+      '/.netlify/functions/upload-payment-proof',
+      {
+        method: 'POST',
+        body: formData,
+      }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Unable to upload payment proof.')
+    }
+
+    orderStatus.value = data.status
+    proofSuccess.value = 'Payment proof uploaded successfully!'
+    proofFile.value = null
+  } catch (err) {
+    proofError.value = err.message || 'Unable to upload payment proof.'
+  } finally {
+    uploadingProof.value = false
+  }
+}
+
 </script>
 
 <template>
@@ -277,22 +336,63 @@ async function selectPaymentMethod(method) {
 <p v-if="paymentError" role="alert" class="error">
   {{ paymentError }}
 </p>
-  <div v-if="selectedPayment" class="payment-selected">
-    <p>Selected Payment Method</p>
-    <strong>{{ selectedPayment }}</strong>
-    <p>Payment instructions coming soon.</p>
+  
+<div v-if="selectedPayment" class="payment-selected">
+  <p>Selected Payment Method</p>
+  <strong>{{ selectedPayment }}</strong>
+
+  <div v-if="orderStatus === 'Pending Payment'">
+    <p>Upload your ABA payment screenshot.</p>
+
+    <input
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      @change="proofFile = $event.target.files?.[0] || null"
+    />
+
+    <button
+      @click="uploadPaymentProof"
+      :disabled="uploadingProof"
+    >
+      {{ uploadingProof ? 'Uploading...' : 'Upload Payment Proof' }}
+    </button>
+
+    <p v-if="proofError" class="error">
+      {{ proofError }}
+    </p>
   </div>
+
+  <div v-else-if="orderStatus === 'Pending Verification'">
+    <h3>✓ Payment Proof Submitted</h3>
+    <p>Your payment is waiting for admin verification.</p>
+    <strong>Pending Verification</strong>
+    </div>
+</div>
 </div>
 
-    <button @click="showOrderConfirmation = false">
-      Back to Packages
-    </button>
+<button @click="showOrderConfirmation = false">
+  Back to Packages
+</button>
   </div>
 </section>
-      <section id="payment" class="section">
-        <h2>Payment Options</h2>
-        <p>ABA Bank and KHQR payment setup coming soon.</p>
-      </section>
+      
+<section id="payment" class="section">
+  <h2>Payment Information</h2>
+  <p>
+    Choose your payment method after confirming your Robux order.
+  </p>
+  <div class="payment-info">
+    <div>
+      <strong>🏦 ABA Bank</strong>
+      <p>Currently available for payment proof submission.</p>
+    </div>
+    <div>
+      <strong>📱 KHQR</strong>
+      <p>Coming Soon — stay tuned!</p>
+    </div>
+  </div>
+</section>
+
 
       <section id="support" class="section">
         <h2>AFK Store Support</h2>
@@ -303,6 +403,7 @@ async function selectPaymentMethod(method) {
     <footer>✦ AFK STORE · Homepage Preview · 2026</footer>
   </div>
 </template>
+
 
 <style>
 * { box-sizing: border-box; }
@@ -535,6 +636,36 @@ footer { padding: 30px; text-align: center; border-top: 1px solid #292747; }
 .payment-selected {
   margin-top: 18px;
   color: #65dfff;
+}
+
+.payment-info {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+  margin-top: 25px;
+}
+
+.payment-info > div {
+  padding: 22px;
+  border: 1px solid #8750c7;
+  border-radius: 18px;
+  background: #17152e;
+}
+
+.payment-info strong {
+  color: #65dfff;
+  font-size: 18px;
+}
+
+.payment-info p {
+  color: #c3c5e7;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .payment-info {
+    grid-template-columns: 1fr;
+  }
 }
 
 </style>

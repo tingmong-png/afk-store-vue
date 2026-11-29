@@ -1,0 +1,383 @@
+
+<script setup>
+import { ref, onMounted, computed } from 'vue'
+
+const props = defineProps({
+  accessToken: {
+    type: String,
+    required: true
+  }
+})
+
+const orders = ref([])
+const loading = ref(false)
+const error = ref('')
+async function fetchOrders() {
+  loading.value = true
+  error.value = ''
+
+  try {
+    const response = await fetch(
+      '/.netlify/functions/admin-orders',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${props.accessToken}`
+        }
+      }
+    )
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to load orders')
+    }
+
+    orders.value = result.orders || []
+
+  } catch (err) {
+    error.value = err.message || 'Unable to load orders'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchOrders()
+})
+const activeTab = ref('Overview')
+
+const stats = computed(() => [
+  {
+    label: 'Total Orders',
+    value: orders.value.length,
+    icon: '📦'
+  },
+  {
+    label: 'Pending Review',
+    value: orders.value.filter(
+      order => order.status === 'Pending Verification'
+    ).length,
+    icon: '⏳'
+  },
+  {
+    label: 'Approved',
+    value: orders.value.filter(
+      order => order.status === 'Approved'
+    ).length,
+    icon: '✅'
+  },
+  {
+    label: 'Rejected',
+    value: orders.value.filter(
+      order => order.status === 'Rejected'
+    ).length,
+    icon: '❌'
+  }
+])
+
+const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
+</script>
+
+<template>
+  <div class="admin-dashboard">
+    <aside class="sidebar">
+      <h2>✦ AFK STORE</h2>
+      <p class="admin-label">ADMIN PANEL</p>
+
+      <button
+        v-for="item in menuItems"
+        :key="item"
+        :class="{ active: activeTab === item }"
+        @click="activeTab = item"
+      >
+        {{ item }}
+      </button>
+
+      <div class="sidebar-footer">AFK STORE MANAGEMENT</div>
+    </aside>
+
+    <main class="main-content">
+      <header>
+        <div>
+          <p>ADMINISTRATION</p>
+          <h1>{{ activeTab }}</h1>
+        </div>
+        <span class="admin-badge">OWNER ADMIN</span>
+      </header>
+
+      <template v-if="activeTab === 'Overview'">
+  <p v-if="loading">Loading orders...</p>
+
+  <p v-else-if="error" class="error-message">
+    {{ error }}
+  </p>
+      
+        <h2>Store Overview</h2>
+        <p class="subtitle">Welcome to your AFK STORE control center.</p>
+
+        <div class="stats-grid">
+          <div v-for="stat in stats" :key="stat.label" class="stat-card">
+            <span>{{ stat.icon }}</span>
+            <p>{{ stat.label }}</p>
+            <h2>{{ stat.value }}</h2>
+          </div>
+        </div>
+
+        <section class="content-card">
+  <h2>Recent Activity</h2>
+
+  <p v-if="orders.length === 0">
+    No order activity yet.
+  </p>
+
+  <div v-for="order in orders.slice(0, 5)" :key="order.id">
+    <p>
+      <strong>{{ order.order_code }}</strong>
+      — {{ order.roblox_username }}
+      — {{ order.package_robux }} Robux
+      — {{ order.status }}
+    </p>
+  </div>
+</section>
+      </template>
+
+      <template v-else-if="activeTab === 'Orders'">
+  <section class="content-card">
+    <h2>Order Management</h2>
+
+    <p v-if="loading">Loading orders...</p>
+
+    <p v-else-if="error" class="error-message">
+      {{ error }}
+    </p>
+
+    <p v-else-if="orders.length === 0">
+      No customer orders found.
+    </p>
+
+    <div v-else class="orders-table-wrapper">
+      <table class="orders-table">
+        <thead>
+          <tr>
+            <th>Order ID</th>
+            <th>Roblox User</th>
+            <th>Package</th>
+            <th>Amount</th>
+            <th>Payment</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr v-for="order in orders" :key="order.id">
+            <td>{{ order.order_code }}</td>
+            <td>{{ order.roblox_username }}</td>
+            <td>{{ order.package_robux }} Robux</td>
+            <td>${{ Number(order.amount).toFixed(2) }}</td>
+            <td>{{ order.payment_method || 'Not selected' }}</td>
+            <td>{{ order.status }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</template>
+
+      <template v-else-if="activeTab === 'Payments'">
+        <section class="content-card">
+          <h2>Payment Verification</h2>
+          <p>Payment proof review will be connected in the next step.</p>
+        </section>
+      </template>
+
+      <template v-else-if="activeTab === 'Store Settings'">
+        <section class="content-card">
+          <h2>Store Control</h2>
+          <p>Manual store open and closed controls will be added here.</p>
+        </section>
+      </template>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.admin-dashboard {
+  min-height: 100vh;
+  display: flex;
+  background: #08091d;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.sidebar {
+  width: 245px;
+  min-height: 100vh;
+  padding: 28px 18px;
+  background: #111229;
+  border-right: 1px solid #292747;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.sidebar h2 {
+  color: #65dfff;
+  margin-bottom: 35px;
+}
+
+.admin-label,
+header p {
+  color: #8989aa;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.sidebar button {
+  text-align: left;
+  padding: 15px;
+  margin: 5px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #c3c5e7;
+  cursor: pointer;
+}
+
+.sidebar button.active,
+.sidebar button:hover {
+  background: #292044;
+  color: #65dfff;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  color: #777794;
+  font-size: 10px;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 35px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 45px;
+}
+
+header h1 {
+  margin-top: 8px;
+}
+
+.admin-badge {
+  color: #65dfff;
+  border: 1px solid #5545a0;
+  border-radius: 20px;
+  padding: 9px 15px;
+  font-size: 12px;
+}
+
+.subtitle,
+.content-card p,
+.stat-card p {
+  color: #aaaac5;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 25px 0;
+}
+
+.stat-card,
+.content-card {
+  background: #17152e;
+  border: 1px solid #302b50;
+  border-radius: 17px;
+  padding: 23px;
+}
+
+.stat-card span {
+  font-size: 25px;
+}
+
+.stat-card h2 {
+  font-size: 30px;
+  margin-bottom: 0;
+}
+
+.content-card {
+  margin-top: 25px;
+}
+.orders-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+.orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+  text-align: left;
+}
+
+.orders-table th,
+.orders-table td {
+  padding: 15px;
+  border-bottom: 1px solid #302b50;
+}
+
+.orders-table th {
+  color: #65dfff;
+  font-size: 13px;
+}
+
+.orders-table td {
+  color: #c3c5e7;
+  font-size: 13px;
+}
+@media (max-width: 750px) {
+  .sidebar {
+    width: 155px;
+    padding: 18px 10px;
+  }
+
+  .main-content {
+    padding: 18px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  header {
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .sidebar {
+    width: 125px;
+  }
+
+  .sidebar h2 {
+    font-size: 15px;
+  }
+
+  .main-content {
+    padding: 12px;
+  }
+}
+.error-message {
+  color: #ff829e;
+  margin: 15px 0;
+}
+</style>
