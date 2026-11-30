@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
 // AFK Store - Supabase URL configuration refresh
 export default async (req) => {
@@ -62,32 +63,29 @@ const paymentUpdateTokenHash = createHash('sha256')
         throw new Error('Server database configuration is missing')
       }
   
-      const response = await fetch(
-        `${supabaseUrl}/rest/v1/orders`,
-        {
-          method: 'POST',
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=representation',
-          },
-          body: JSON.stringify({
-            order_code: orderCode,
-            payment_update_token: paymentUpdateTokenHash,
-            roblox_username: robloxUsername,
-            roblox_user_id: robloxUserId || null,
-            display_name: displayName || null,
-            package_robux: Number(packageRobux),
-            amount,
-          }),
-        }
-      )
-  
-      const result = await response.json()
-  
-      if (!response.ok) {
-        console.error('Supabase order error:', result)
+      const supabaseAdmin = createClient(supabaseUrl, supabaseKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+        },
+      })
+      
+      const { data: result, error: insertError } = await supabaseAdmin
+        .from('orders')
+        .insert({
+          order_code: orderCode,
+          payment_update_token: paymentUpdateTokenHash,
+          roblox_username: robloxUsername,
+          roblox_user_id: robloxUserId || null,
+          display_name: displayName || null,
+          package_robux: Number(packageRobux),
+          amount,
+        })
+        .select()
+        .single()
+      
+      if (insertError) {
+        console.error('Supabase order error:', insertError)
         return new Response(
           JSON.stringify({ error: 'Unable to save order' }),
           { status: 500, headers }
@@ -98,13 +96,13 @@ const paymentUpdateTokenHash = createHash('sha256')
         JSON.stringify({
           success: true,
           order: {
-            order_code: result[0].order_code,
-            roblox_username: result[0].roblox_username,
-            display_name: result[0].display_name,
-            package_robux: result[0].package_robux,
-            amount: result[0].amount,
-            status: result[0].status,
-            created_at: result[0].created_at,
+            order_code: result.order_code,
+            roblox_username: result.roblox_username,
+            display_name: result.display_name,
+            package_robux: result.package_robux,
+            amount: result.amount,
+            status: result.status,
+            created_at: result.created_at,
           },
           paymentUpdateToken,
         }),
