@@ -82,7 +82,7 @@ async function reviewOrder(order, action) {
 
     order.status = result.order.status
     order.admin_note = result.order.admin_note
-
+    await fetchOrders()
   } catch (err) {
     error.value = err.message || 'Unable to update order'
   } finally {

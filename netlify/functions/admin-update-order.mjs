@@ -92,8 +92,18 @@ export default async (req) => {
 
     const body = await req.json()
     const { orderId, action, adminNote = '' } = body
-
-    if (!orderId || !['approve', 'reject'].includes(action)) {
+    if (
+        typeof orderId !== 'string' ||
+        orderId.length > 60 ||
+        typeof adminNote !== 'string' ||
+        adminNote.length > 500
+      ) {
+        return new Response(
+          JSON.stringify({ error: 'Invalid order information' }),
+          { status: 400, headers }
+        )
+      }
+      if (!orderId.trim() || !['approve', 'reject'].includes(action)) {
       return new Response(
         JSON.stringify({ error: 'Invalid order or action' }),
         { status: 400, headers }
