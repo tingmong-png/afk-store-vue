@@ -42,9 +42,58 @@ async function fetchOrders() {
   }
 }
 
+
+const updatingOrderId = ref('')
+
+async function reviewOrder(order, action) {
+  const adminNote = window.prompt(
+    action === 'approve'
+      ? 'Optional approval note:'
+      : 'Reason for rejecting this payment:'
+  )
+
+  if (adminNote === null) return
+
+  updatingOrderId.value = order.id
+  error.value = ''
+
+  try {
+    const response = await fetch(
+      '/.netlify/functions/admin-update-order',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${props.accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          orderId: order.id,
+          action,
+          adminNote
+        })
+      }
+    )
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Unable to update order')
+    }
+
+    order.status = result.order.status
+    order.admin_note = result.order.admin_note
+
+  } catch (err) {
+    error.value = err.message || 'Unable to update order'
+  } finally {
+    updatingOrderId.value = ''
+  }
+}
+
 onMounted(() => {
   fetchOrders()
 })
+
 const activeTab = ref('Overview')
 
 const stats = computed(() => [
@@ -225,7 +274,27 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
   </a>
 </div>
 
+
 <p v-else>No payment screenshot available.</p>
+
+<div class="review-actions">
+  <button
+    class="approve-button"
+    :disabled="updatingOrderId !== ''"
+    @click="reviewOrder(order, 'approve')"
+  >
+    {{ updatingOrderId === order.id ? 'Processing...' : 'Approve Payment' }}
+  </button>
+
+  <button
+    class="reject-button"
+    :disabled="updatingOrderId !== ''"
+    @click="reviewOrder(order, 'reject')"
+  >
+    {{ updatingOrderId === order.id ? 'Processing...' : 'Reject Payment' }}
+  </button>
+</div>
+
     </div>
   </section>
 </template>
@@ -452,4 +521,40 @@ header h1 {
   border: 1px solid #302b50;
   background: #08091d;
 }
+
+.review-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+.review-actions button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 9px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.approve-button {
+  background: #16a36a;
+  color: white;
+}
+
+.reject-button {
+  background: #d9435f;
+  color: white;
+}
+
+.review-actions button:hover {
+  opacity: 0.85;
+}
+
+.review-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 </style>
