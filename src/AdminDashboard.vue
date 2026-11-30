@@ -211,6 +211,21 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
       <p>Amount: ${{ Number(order.amount).toFixed(2) }}</p>
       <p>Status: {{ order.status }}</p>
       <p>Payment: {{ order.payment_method }}</p>
+      <div v-if="order.payment_proof_signed_url" class="proof-preview">
+  <p>Payment Screenshot:</p>
+  <a
+    :href="order.payment_proof_signed_url"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <img
+      :src="order.payment_proof_signed_url"
+      alt="Customer payment proof"
+    />
+  </a>
+</div>
+
+<p v-else>No payment screenshot available.</p>
     </div>
   </section>
 </template>
@@ -421,5 +436,20 @@ header h1 {
   color: #c3c5e7;
   margin: 9px 0;
   font-size: 14px;
+}
+.proof-preview {
+  margin-top: 18px;
+}
+
+.proof-preview img {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  max-height: 500px;
+  object-fit: contain;
+  margin-top: 10px;
+  border-radius: 12px;
+  border: 1px solid #302b50;
+  background: #08091d;
 }
 </style>

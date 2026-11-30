@@ -93,33 +93,59 @@ export default async (req) => {
       )
     }
 
-    // Retrieve customer orders
-    const { data: orders, error: ordersError } =
-      await supabaseAdmin
-        .from('orders')
-        .select(`
-          id,
-          order_code,
-          roblox_username,
-          roblox_user_id,
-          display_name,
-          package_robux,
-          amount,
-          payment_method,
-          status,
-          payment_proof_url,
-          admin_note,
-          created_at
-        `)
-        .order('created_at', { ascending: false })
-        .limit(100)
-
-    if (ordersError) throw ordersError
-
-    return new Response(
-      JSON.stringify({ orders }),
-      { status: 200, headers }
-    )
+        // Retrieve customer orders
+        const { data: orders, error: ordersError } =
+        await supabaseAdmin
+          .from('orders')
+          .select(`
+            id,
+            order_code,
+            roblox_username,
+            roblox_user_id,
+            display_name,
+            package_robux,
+            amount,
+            payment_method,
+            status,
+            payment_proof_url,
+            admin_note,
+            created_at
+          `)
+          .order('created_at', { ascending: false })
+          .limit(100)
+  
+      if (ordersError) throw ordersError
+  
+      // Generate temporary signed URLs for private payment proofs
+      const ordersWithProofUrls = await Promise.all(
+        (orders || []).map(async (order) => {
+          if (!order.payment_proof_url) {
+            return {
+              ...order,
+              payment_proof_signed_url: null,
+            }
+          }
+  
+          const { data, error } = await supabaseAdmin
+            .storage
+            .from('payment-proofs')
+            .createSignedUrl(order.payment_proof_url, 3600)
+  
+          if (error) {
+            console.error('Payment proof URL error:', error)
+          }
+  
+          return {
+            ...order,
+            payment_proof_signed_url: data?.signedUrl || null,
+          }
+        })
+      )
+  
+      return new Response(
+        JSON.stringify({ orders: ordersWithProofUrls }),
+        { status: 200, headers }
+      )
 
   } catch (error) {
     console.error('Admin orders error:', error)
