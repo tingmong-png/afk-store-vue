@@ -69,7 +69,33 @@ const paymentUpdateTokenHash = createHash('sha256')
           persistSession: false,
         },
       })
-      
+      // Check whether AFK STORE is open before accepting an order
+const { data: storeSettings, error: storeError } = await supabaseAdmin
+.from('store_settings')
+.select('is_open')
+.eq('id', true)
+.maybeSingle()
+
+// Fail safely if store settings cannot be verified
+if (storeError || !storeSettings) {
+console.error('Store status check failed:', storeError)
+
+return new Response(
+  JSON.stringify({ error: 'Store is temporarily unavailable. Please try again later.' }),
+  { status: 503, headers }
+)
+}
+
+// Reject new orders when the store is closed
+if (storeSettings.is_open !== true) {
+return new Response(
+  JSON.stringify({
+    error: 'AFK STORE is currently closed. Please try again later.',
+    storeClosed: true
+  }),
+  { status: 403, headers }
+)
+}
       const { data: result, error: insertError } = await supabaseAdmin
         .from('orders')
         .insert({
