@@ -10,8 +10,93 @@ const props = defineProps({
 })
 
 const orders = ref([])
+// Store control
+const storeIsOpen = ref(true)
+const storeLoading = ref(false)
+const storeSaving = ref(false)
+const storeError = ref('')
+const storeSuccess = ref('')
 const loading = ref(false)
 const error = ref('')
+async function fetchStoreSettings() {
+  storeLoading.value = true
+  storeError.value = ''
+
+  try {
+    const response = await fetch(
+      '/.netlify/functions/admin-store-settings',
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${props.accessToken}`
+        }
+      }
+    )
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Unable to load store settings')
+    }
+
+    storeIsOpen.value = result.isOpen
+
+  } catch (err) {
+    storeError.value = err.message || 'Unable to load store settings'
+  } finally {
+    storeLoading.value = false
+  }
+}
+
+async function updateStoreStatus() {
+  if (storeSaving.value || storeLoading.value) return
+
+  const newStatus = !storeIsOpen.value
+
+  const confirmed = window.confirm(
+    newStatus
+      ? 'Are you sure you want to OPEN AFK STORE?'
+      : 'Are you sure you want to CLOSE AFK STORE?'
+  )
+
+  if (!confirmed) return
+
+  storeSaving.value = true
+  storeError.value = ''
+  storeSuccess.value = ''
+
+  try {
+    const response = await fetch(
+      '/.netlify/functions/admin-store-settings',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${props.accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          isOpen: newStatus
+        })
+      }
+    )
+
+    const result = await response.json()
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Unable to update store')
+    }
+
+    storeIsOpen.value = result.isOpen
+    storeSuccess.value = result.isOpen
+      ? 'AFK STORE is now OPEN!'
+      : 'AFK STORE is now CLOSED!'
+
+  } catch (err) {
+    storeError.value = err.message || 'Unable to update store'
+  } finally {
+    storeSaving.value = false
+  }
+}
 async function fetchOrders() {
   loading.value = true
   error.value = ''
@@ -92,6 +177,7 @@ async function reviewOrder(order, action) {
 
 onMounted(() => {
   fetchOrders()
+  fetchStoreSettings()
 })
 
 const activeTab = ref('Overview')
@@ -300,13 +386,62 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
 </template>
 
       <template v-else-if="activeTab === 'Store Settings'">
-        <section class="content-card">
-          <h2>Store Control</h2>
-          <p>Manual store open and closed controls will be added here.</p>
-        </section>
-      </template>
-    </main>
-  </div>
+  <section class="content-card store-control">
+
+    <h2>Store Control</h2>
+
+    <p>Manually manage your AFK STORE availability.</p>
+
+    <div v-if="storeLoading">
+      Loading store settings...
+    </div>
+
+    <div v-else>
+
+      <div
+        class="store-status"
+        :class="storeIsOpen ? 'status-open' : 'status-closed'"
+      >
+        {{ storeIsOpen ? 'STORE IS OPEN' : 'STORE IS CLOSED' }}
+      </div>
+
+      <p>
+        {{ storeIsOpen
+          ? 'Customers can browse packages and place new orders.'
+          : 'Customers can browse packages, but cannot place new orders.'
+        }}
+      </p>
+
+      <button
+        class="store-toggle-button"
+        :class="storeIsOpen ? 'close-store' : 'open-store'"
+        :disabled="storeSaving"
+        @click="updateStoreStatus"
+      >
+        {{
+          storeSaving
+            ? 'Updating...'
+            : storeIsOpen
+              ? 'CLOSE STORE'
+              : 'OPEN STORE'
+        }}
+      </button>
+
+    </div>
+
+    <p v-if="storeError" class="error-message">
+      {{ storeError }}
+    </p>
+
+    <p v-if="storeSuccess" class="store-success">
+      {{ storeSuccess }}
+    </p>
+
+    </section>
+</template>
+
+</main>
+</div>
 </template>
 
 <style scoped>
@@ -555,6 +690,62 @@ header h1 {
 .review-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.store-control {
+  max-width: 750px;
+}
+
+.store-status {
+  display: inline-block;
+  padding: 12px 22px;
+  margin: 20px 0;
+  border-radius: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.status-open {
+  background: #123d30;
+  color: #4be3a2;
+  border: 1px solid #16a36a;
+}
+
+.status-closed {
+  background: #451c2b;
+  color: #ff829e;
+  border: 1px solid #d9435f;
+}
+
+.store-toggle-button {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  padding: 15px 22px;
+  margin-top: 25px;
+  border: none;
+  border-radius: 12px;
+  color: white;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.close-store {
+  background: #d9435f;
+}
+
+.open-store {
+  background: #16a36a;
+}
+
+.store-toggle-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.store-success {
+  color: #4be3a2 !important;
+  margin-top: 15px;
 }
 
 </style>
