@@ -253,7 +253,7 @@ async function uploadPaymentProof() {
         <a href="#payment">Payment</a>
         <a href="#support">Support</a>
       </nav>
-      <span class="status">● Store status: Preview</span>
+      <span class="status">Store status: {{ storeIsOpen ? 'OPEN' : 'CLOSED' }}</span>
     </header>
 
     <main id="home">
