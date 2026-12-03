@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 
 const username = ref('')
 const loading = ref(false)
@@ -20,6 +20,36 @@ const proofFile = ref(null)
 const uploadingProof = ref(false)
 const proofError = ref('')
 const proofSuccess = ref('')
+const storeIsOpen = ref(false)
+const storeStatusLoading = ref(true)
+const storeStatusError = ref('')
+
+async function fetchStoreStatus() {
+  storeStatusLoading.value = true
+  storeStatusError.value = ''
+
+  try {
+    const response = await fetch('/.netlify/functions/store-status', {
+      cache: 'no-store'
+    })
+
+    const data = await response.json()
+
+    if (!response.ok || typeof data.isOpen !== 'boolean') {
+      throw new Error('Store status unavailable')
+    }
+
+    storeIsOpen.value = data.isOpen
+  } catch (error) {
+    storeStatusError.value = 'Store status is temporarily unavailable. Please try again later.'
+  } finally {
+    storeStatusLoading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchStoreStatus()
+})
 async function searchAccount() {
   const name = username.value.trim().replace(/^@/, '')
   error.value = ''
@@ -197,7 +227,24 @@ async function uploadPaymentProof() {
 </script>
 
 <template>
-  <div class="store">
+  <div v-if="storeStatusLoading" class="store-closed-page">
+    <h1>LOADING AFK STORE...</h1>
+  </div>
+
+  <div v-else-if="storeStatusError" class="store-closed-page">
+    <h1>STORE TEMPORARILY UNAVAILABLE</h1>
+    <p>Please try again later.</p>
+  </div>
+
+  <div v-else-if="!storeIsOpen" class="store-closed-page">
+    <div class="closed-icon">🌙</div>
+    <h1>STORE CLOSED</h1>
+    <h2>ហាងយើងខ្ញុំកំពុងបិទជាបណ្ដោះអាសន្ន</h2>
+    <p>សូមអភ័យទោស! បច្ចុប្បន្ននេះយើងមិនទទួលការកុម្ម៉ង់ថ្មីទេ។ សូមត្រឡប់មកពិនិត្យម្ដងទៀតនៅពេលក្រោយ។</p>
+    <span>ORDERS TEMPORARILY UNAVAILABLE</span>
+  </div>
+
+  <div v-else class="store">
     <header class="navbar">
       <a class="logo" href="#home">✦ AFK STORE</a>
       <nav>
@@ -667,5 +714,49 @@ footer { padding: 30px; text-align: center; border-top: 1px solid #292747; }
     grid-template-columns: 1fr;
   }
 }
+.store-closed-page {
+  min-height: 100vh;
+  width: 100%;
+  background: #101a19;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 35px 20px;
+}
 
+.closed-icon {
+  font-size: 42px;
+  margin-bottom: 18px;
+  color: #ffd166;
+}
+
+.store-closed-page h1 {
+  font-size: 30px;
+  margin: 0 0 18px;
+}
+
+.store-closed-page h2 {
+  color: #d5d5d5;
+  font-size: 23px;
+  margin-bottom: 15px;
+}
+
+.store-closed-page p {
+  color: #bfc5c4;
+  line-height: 1.8;
+  max-width: 850px;
+}
+
+.store-closed-page span {
+  margin-top: 15px;
+  padding: 7px 12px;
+  border-radius: 20px;
+  background: #382225;
+  color: #ff7272;
+  font-weight: bold;
+  font-size: 14px;
+}
 </style>
