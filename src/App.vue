@@ -25,7 +25,6 @@ const storeStatusLoading = ref(true)
 const storeStatusError = ref('')
 // Customer Order Tracking
 const trackingOrderCode = ref('')
-const trackingToken = ref('')
 const trackingLoading = ref(false)
 const trackingError = ref('')
 const trackedOrder = ref(null)
@@ -35,10 +34,9 @@ async function trackOrder() {
   trackedOrder.value = null
 
   const orderCode = trackingOrderCode.value.trim()
-  const token = trackingToken.value.trim()
 
-  if (!orderCode || !token) {
-    trackingError.value = 'Please enter your Order ID and tracking token.'
+  if (!orderCode) {
+    trackingError.value = 'Please enter your Order ID.'
     return
   }
 
@@ -50,10 +48,7 @@ async function trackOrder() {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        orderCode,
-        paymentUpdateToken: token,
-      }),
+      body: JSON.stringify({ orderCode }),
     })
 
     const data = await response.json()
@@ -64,7 +59,7 @@ async function trackOrder() {
 
     trackedOrder.value = data.order
   } catch (error) {
-    trackingError.value = error.message || 'Unable to track your order.'
+    trackingError.value = error.message || 'Unable to track order.'
   } finally {
     trackingLoading.value = false
   }
@@ -142,7 +137,17 @@ async function continueToOrder() {
   savingOrder.value = true
   orderError.value = ''
 
-  const newOrderCode = 'AFK-' + Date.now()
+  const randomValues = new Uint32Array(2)
+crypto.getRandomValues(randomValues)
+
+const randomNumber =
+  BigInt(randomValues[0]) * 4294967296n +
+  BigInt(randomValues[1])
+
+const newOrderCode =
+  'AFK-' + (randomNumber % 10000000000000000n)
+    .toString()
+    .padStart(16, '0')
 
   try {
     const response = await fetch(
@@ -261,8 +266,8 @@ async function uploadPaymentProof() {
     }
 
     orderStatus.value = data.status
-    proofSuccess.value = 'Payment proof uploaded successfully!'
-    proofFile.value = null
+proofSuccess.value = 'Payment Submitted Successfully!'
+proofFile.value = null
   } catch (err) {
     proofError.value = err.message || 'Unable to upload payment proof.'
   } finally {
@@ -303,12 +308,6 @@ async function copyTrackingToken() {
   <input
     v-model="trackingOrderCode"
     placeholder="Enter your Order ID (AFK-...)"
-  />
-
-  <input
-    v-model="trackingToken"
-    type="password"
-    placeholder="Enter your private tracking token"
   />
 
   <button
@@ -495,7 +494,7 @@ async function copyTrackingToken() {
 
 <section v-if="showOrderConfirmation" class="section">
   <div class="selected-package">
-    <h2>Confirm Your Order</h2>
+    <h2>Complete Your Payment</h2>
 
     <div class="player-profile">
       <img :src="account.avatarUrl" alt="Roblox Avatar" />
@@ -506,14 +505,6 @@ async function copyTrackingToken() {
     <div class="order-details">
       <p>Order ID</p>
       <strong>{{ orderId }}</strong>
-<p>Private Tracking Token</p>
-<strong>{{ paymentUpdateToken }}</strong>
-<button @click="copyTrackingToken">
-  📋 Copy Tracking Token
-</button>
-<p class="tracking-warning">
-  ⚠️ Save this token safely. You need it together with your Order ID to track your order later.
-</p>
       <p>Order Status</p>
       <span class="order-status">{{ orderStatus }}</span>
     </div>
@@ -547,20 +538,38 @@ async function copyTrackingToken() {
   <strong>{{ selectedPayment }}</strong>
 
   <div v-if="orderStatus === 'Pending Payment'">
-    <p>Upload your ABA payment screenshot.</p>
+    <div v-if="selectedPayment === 'ABA Bank'" class="aba-payment-guide">
+  <h3>Scan to Pay with ABA</h3>
 
-    <input
-      type="file"
-      accept="image/jpeg,image/png,image/webp"
-      @change="proofFile = $event.target.files?.[0] || null"
-    />
+  <p class="payment-amount">
+    Amount to pay:
+    <strong>${{ (selectedPackage / 100).toFixed(2) }}</strong>
+  </p>
 
-    <button
-      @click="uploadPaymentProof"
-      :disabled="uploadingProof"
-    >
-      {{ uploadingProof ? 'Uploading...' : 'Upload Payment Proof' }}
-    </button>
+  <img
+    src="/aba-qr.png"
+    alt="AFK STORE ABA payment QR"
+    class="aba-qr-image"
+  />
+
+  <p>Scan this QR using your ABA app and pay the exact amount above.</p>
+  <p>After payment, upload your payment screenshot below.</p>
+</div>
+
+    <div v-if="selectedPayment === 'ABA Bank'">
+  <input
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    @change="proofFile = $event.target.files?.[0] || null"
+  />
+
+  <button
+    @click="uploadPaymentProof"
+    :disabled="uploadingProof"
+  >
+    {{ uploadingProof ? 'Uploading...' : 'Upload Payment Proof' }}
+  </button>
+</div>
 
     <p v-if="proofError" class="error">
       {{ proofError }}
