@@ -65,7 +65,7 @@ export default async (req) => {
         admin_note,
         created_at
       `)
-      .eq('order_code', orderCode)
+      .eq('order_code', orderCode.trim())
       .maybeSingle()
 
     if (error) throw error
