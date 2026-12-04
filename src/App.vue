@@ -23,6 +23,52 @@ const proofSuccess = ref('')
 const storeIsOpen = ref(false)
 const storeStatusLoading = ref(true)
 const storeStatusError = ref('')
+// Customer Order Tracking
+const trackingOrderCode = ref('')
+const trackingToken = ref('')
+const trackingLoading = ref(false)
+const trackingError = ref('')
+const trackedOrder = ref(null)
+
+async function trackOrder() {
+  trackingError.value = ''
+  trackedOrder.value = null
+
+  const orderCode = trackingOrderCode.value.trim()
+  const token = trackingToken.value.trim()
+
+  if (!orderCode || !token) {
+    trackingError.value = 'Please enter your Order ID and tracking token.'
+    return
+  }
+
+  trackingLoading.value = true
+
+  try {
+    const response = await fetch('/.netlify/functions/track-order', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        orderCode,
+        paymentUpdateToken: token,
+      }),
+    })
+
+    const data = await response.json()
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || 'Unable to find your order.')
+    }
+
+    trackedOrder.value = data.order
+  } catch (error) {
+    trackingError.value = error.message || 'Unable to track your order.'
+  } finally {
+    trackingLoading.value = false
+  }
+}
 
 async function fetchStoreStatus() {
   storeStatusLoading.value = true
@@ -223,7 +269,14 @@ async function uploadPaymentProof() {
     uploadingProof.value = false
   }
 }
-
+async function copyTrackingToken() {
+  try {
+    await navigator.clipboard.writeText(paymentUpdateToken.value)
+    alert('Tracking token copied!')
+  } catch (error) {
+    alert('Unable to copy. Please copy the token manually.')
+  }
+}
 </script>
 
 <template>
@@ -242,6 +295,53 @@ async function uploadPaymentProof() {
     <h2>ហាងយើងខ្ញុំកំពុងបិទជាបណ្ដោះអាសន្ន</h2>
     <p>សូមអភ័យទោស! បច្ចុប្បន្ននេះយើងមិនទទួលការកុម្ម៉ង់ថ្មីទេ។ សូមត្រឡប់មកពិនិត្យម្ដងទៀតនៅពេលក្រោយ។</p>
     <span>ORDERS TEMPORARILY UNAVAILABLE</span>
+
+<div class="tracking-card">
+  <h2>🔎 Track My Order</h2>
+  <p>Already placed an order? Check your order status here.</p>
+
+  <input
+    v-model="trackingOrderCode"
+    placeholder="Enter your Order ID (AFK-...)"
+  />
+
+  <input
+    v-model="trackingToken"
+    type="password"
+    placeholder="Enter your private tracking token"
+  />
+
+  <button
+    @click="trackOrder"
+    :disabled="trackingLoading"
+  >
+    {{ trackingLoading ? 'Checking Order...' : 'Track My Order' }}
+  </button>
+
+  <p v-if="trackingError" class="error">
+    {{ trackingError }}
+  </p>
+
+  <div v-if="trackedOrder" class="order-details">
+    <h3>Order Found ✓</h3>
+    <p>Order ID</p>
+    <strong>{{ trackedOrder.order_code }}</strong>
+    <p>Roblox Username</p>
+    <strong>{{ trackedOrder.roblox_username }}</strong>
+    <p>Package</p>
+    <strong>{{ trackedOrder.package_robux }} Robux</strong>
+    <p>Amount</p>
+    <strong>${{ Number(trackedOrder.amount).toFixed(2) }}</strong>
+    <p>Order Status</p>
+    <span class="order-status">{{ trackedOrder.status }}</span>
+    <div v-if="trackedOrder.status === 'Rejected'" class="rejection-remark">
+  <h3>Transaction Rejected</h3>
+  <p>reason :</p>
+  <p>{{ trackedOrder.admin_note || 'No reason provided.' }}</p>
+</div>
+  </div>
+</div>
+
   </div>
 
   <div v-else class="store">
@@ -250,6 +350,7 @@ async function uploadPaymentProof() {
       <nav>
         <a href="#home">Home</a>
         <a href="#packages">Packages</a>
+        <a href="#track-order">Track Order</a>
         <a href="#payment">Payment</a>
         <a href="#support">Support</a>
       </nav>
@@ -257,6 +358,56 @@ async function uploadPaymentProof() {
     </header>
 
     <main id="home">
+    <section id="track-order" class="section">
+  <div class="tracking-card">
+    <h2>🔎 Track My Order</h2>
+    <p>Already placed an order? Check your order status here.</p>
+
+    <input
+      v-model="trackingOrderCode"
+      placeholder="Enter your Order ID (AFK-...)"
+    />
+
+    <input
+      v-model="trackingToken"
+      type="password"
+      placeholder="Enter your private tracking token"
+    />
+
+    <button @click="trackOrder" :disabled="trackingLoading">
+      {{ trackingLoading ? 'Checking Order...' : 'Track My Order' }}
+    </button>
+
+    <p v-if="trackingError" class="error">
+      {{ trackingError }}
+    </p>
+
+    <div v-if="trackedOrder" class="order-details">
+      <h3>Order Found ✓</h3>
+
+      <p>Order ID</p>
+      <strong>{{ trackedOrder.order_code }}</strong>
+
+      <p>Roblox Username</p>
+      <strong>{{ trackedOrder.roblox_username }}</strong>
+
+      <p>Package</p>
+      <strong>{{ trackedOrder.package_robux }} Robux</strong>
+
+      <p>Amount</p>
+      <strong>${{ Number(trackedOrder.amount).toFixed(2) }}</strong>
+
+      <p>Order Status</p>
+      <span class="order-status">{{ trackedOrder.status }}</span>
+
+      <div v-if="trackedOrder.status === 'Rejected'" class="rejection-remark">
+        <h3>Transaction Rejected</h3>
+        <p>reason :</p>
+        <p>{{ trackedOrder.admin_note || 'No reason provided.' }}</p>
+      </div>
+    </div>
+  </div>
+</section>
       <section class="hero">
         <div class="hero-left">
           <h1>LEVEL UP<br><span>YOUR GAME</span></h1>
@@ -355,7 +506,14 @@ async function uploadPaymentProof() {
     <div class="order-details">
       <p>Order ID</p>
       <strong>{{ orderId }}</strong>
-
+<p>Private Tracking Token</p>
+<strong>{{ paymentUpdateToken }}</strong>
+<button @click="copyTrackingToken">
+  📋 Copy Tracking Token
+</button>
+<p class="tracking-warning">
+  ⚠️ Save this token safely. You need it together with your Order ID to track your order later.
+</p>
       <p>Order Status</p>
       <span class="order-status">{{ orderStatus }}</span>
     </div>
@@ -759,4 +917,67 @@ footer { padding: 30px; text-align: center; border-top: 1px solid #292747; }
   font-weight: bold;
   font-size: 14px;
 }
+
+/* Customer Order Tracking Card */
+.tracking-card {
+  width: 100%;
+  max-width: 520px;
+  margin-top: 35px;
+  padding: 28px;
+  border: 1px solid #8750c7;
+  border-radius: 22px;
+  background: #17152e;
+  box-shadow: 0 12px 35px #00000055;
+  text-align: left;
+}
+
+.tracking-card h2 {
+  color: #ffffff;
+  text-align: center;
+  margin-top: 0;
+}
+
+.tracking-card p {
+  color: #c3c5e7;
+}
+
+.tracking-card input {
+  width: 100%;
+  padding: 15px;
+  margin: 10px 0;
+  border: 1px solid #8750c7;
+  border-radius: 12px;
+  background: #0c102a;
+  color: white;
+  font-size: 15px;
+}
+
+.tracking-card button {
+  width: 100%;
+  padding: 16px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #6535ff, #d522d0);
+  color: white;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.tracking-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.tracking-card .order-details {
+  margin-top: 22px;
+}
+
+@media (max-width: 600px) {
+  .tracking-card {
+    padding: 20px;
+  }
+}
+
 </style>

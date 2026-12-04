@@ -138,7 +138,10 @@ async function reviewOrder(order, action) {
   )
 
   if (adminNote === null) return
-
+if (action === 'reject' && !adminNote.trim()) {
+  alert('Please enter a reason before rejecting this payment.')
+  return
+}
   updatingOrderId.value = order.id
   error.value = ''
 
