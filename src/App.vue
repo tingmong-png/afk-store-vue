@@ -274,14 +274,6 @@ proofFile.value = null
     uploadingProof.value = false
   }
 }
-async function copyTrackingToken() {
-  try {
-    await navigator.clipboard.writeText(paymentUpdateToken.value)
-    alert('Tracking token copied!')
-  } catch (error) {
-    alert('Unable to copy. Please copy the token manually.')
-  }
-}
 </script>
 
 <template>
@@ -367,11 +359,6 @@ async function copyTrackingToken() {
       placeholder="Enter your Order ID (AFK-...)"
     />
 
-    <input
-      v-model="trackingToken"
-      type="password"
-      placeholder="Enter your private tracking token"
-    />
 
     <button @click="trackOrder" :disabled="trackingLoading">
       {{ trackingLoading ? 'Checking Order...' : 'Track My Order' }}

@@ -1,6 +1,4 @@
-
 import { createClient } from '@supabase/supabase-js'
-import { createHash } from 'node:crypto'
 
 export default async (req) => {
   const headers = {
@@ -23,13 +21,11 @@ export default async (req) => {
   }
 
   try {
-    const { orderCode, paymentUpdateToken } = await req.json()
+    const { orderCode } = await req.json()
 
     if (
       typeof orderCode !== 'string' ||
-      !/^AFK-\d{10,16}$/.test(orderCode) ||
-      typeof paymentUpdateToken !== 'string' ||
-      !/^[a-f0-9]{64}$/i.test(paymentUpdateToken)
+      !/^AFK-\d{16}$/.test(orderCode.trim())
     ) {
       return new Response(
         JSON.stringify({ error: 'Invalid tracking information' }),
@@ -44,9 +40,6 @@ export default async (req) => {
       throw new Error('Server configuration is missing')
     }
 
-    const tokenHash = createHash('sha256')
-      .update(paymentUpdateToken)
-      .digest('hex')
 
     const supabaseAdmin = createClient(
       supabaseUrl,
@@ -73,7 +66,6 @@ export default async (req) => {
         created_at
       `)
       .eq('order_code', orderCode)
-      .eq('payment_update_token', tokenHash)
       .maybeSingle()
 
     if (error) throw error

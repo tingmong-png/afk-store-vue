@@ -37,9 +37,8 @@ export default async (req) => {
       const packages = [50, 100, 200, 300, 400, 500, 1000]
   
       if (
-        !orderCode ||
         typeof orderCode !== 'string' ||
-        orderCode.length > 60 ||
+!/^AFK-\d{16}$/.test(orderCode) ||
         !robloxUsername ||
         typeof robloxUsername !== 'string' ||
         !packages.includes(Number(packageRobux))
@@ -49,7 +48,7 @@ export default async (req) => {
           { status: 400, headers }
         )
       }
-  
+      
       const amount = Number(packageRobux) / 100
       const paymentUpdateToken = randomBytes(32).toString('hex')
 
