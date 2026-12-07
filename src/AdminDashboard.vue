@@ -1,6 +1,6 @@
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 
 const props = defineProps({
   accessToken: {
@@ -10,6 +10,9 @@ const props = defineProps({
 })
 
 const orders = ref([])
+const newOrderNotice = ref('')
+let orderRefreshTimer = null
+let hasLoadedOrders = false
 // Store control
 const storeIsOpen = ref(true)
 const storeLoading = ref(false)
@@ -118,7 +121,25 @@ async function fetchOrders() {
       throw new Error(result.error || 'Failed to load orders')
     }
 
-    orders.value = result.orders || []
+    const incomingOrders = result.orders || []
+
+if (hasLoadedOrders) {
+  const previousIds = new Set(orders.value.map(order => order.id))
+
+  const newOrders = incomingOrders.filter(
+    order => !previousIds.has(order.id)
+  )
+
+  if (newOrders.length > 0) {
+    const newestOrder = newOrders[0]
+
+    newOrderNotice.value =
+      `New order received: ${newestOrder.order_code} (${newestOrder.roblox_username})`
+  }
+}
+
+orders.value = incomingOrders
+hasLoadedOrders = true
 
   } catch (err) {
     error.value = err.message || 'Unable to load orders'
@@ -181,6 +202,17 @@ if (action === 'reject' && !adminNote.trim()) {
 onMounted(() => {
   fetchOrders()
   fetchStoreSettings()
+
+  orderRefreshTimer = setInterval(() => {
+    fetchOrders()
+  }, 15000)
+})
+
+onUnmounted(() => {
+  if (orderRefreshTimer) {
+    clearInterval(orderRefreshTimer)
+    orderRefreshTimer = null
+  }
 })
 
 const activeTab = ref('Overview')
@@ -236,6 +268,10 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
     </aside>
 
     <main class="main-content">
+    <div v-if="newOrderNotice" class="new-order-alert">
+  🔔 {{ newOrderNotice }}
+  <button @click="newOrderNotice = ''">✕</button>
+</div>
       <header>
         <div>
           <p>ADMINISTRATION</p>
@@ -304,6 +340,7 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
             <th>Amount</th>
             <th>Payment</th>
             <th>Status</th>
+            <th>Date & Time</th>
           </tr>
         </thead>
 
@@ -315,6 +352,19 @@ const menuItems = ['Overview', 'Orders', 'Payments', 'Store Settings']
             <td>${{ Number(order.amount).toFixed(2) }}</td>
             <td>{{ order.payment_method || 'Not selected' }}</td>
             <td>{{ order.status }}</td>
+<td>
+  {{ order.created_at
+    ? new Date(order.created_at).toLocaleString('en-GB', {
+        timeZone: 'Asia/Phnom_Penh',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      })
+    : 'N/A' }}
+</td>
           </tr>
         </tbody>
       </table>
@@ -750,5 +800,26 @@ header h1 {
   color: #4be3a2 !important;
   margin-top: 15px;
 }
+.new-order-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  border: 1px solid #12d9a3;
+  border-radius: 14px;
+  background: #102d2b;
+  color: #65edc2;
+  font-weight: bold;
+  box-shadow: 0 0 18px #12d9a322;
+}
 
+.new-order-alert button {
+  border: 0;
+  background: transparent;
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+}
 </style>
