@@ -144,10 +144,7 @@ const randomNumber =
   BigInt(randomValues[0]) * 4294967296n +
   BigInt(randomValues[1])
 
-const newOrderCode =
-  'AFK-' + (randomNumber % 1000000000000n)
-    .toString()
-    padStart(12, '0')
+const newOrderCode = 'AFK-' + (randomNumber % 1000000000000n).toString().padStart(12, '0')
   try {
     const response = await fetch(
       '/.netlify/functions/create-order',
