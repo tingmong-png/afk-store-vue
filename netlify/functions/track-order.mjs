@@ -25,7 +25,7 @@ export default async (req) => {
 
     if (
       typeof orderCode !== 'string' ||
-      !/^AFK-\d{16}$/.test(orderCode.trim())
+      !/^AFK-\d{12,16}$/.test(orderCode.trim())
     ) {
       return new Response(
         JSON.stringify({ error: 'Invalid tracking information' }),
