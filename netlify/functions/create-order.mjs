@@ -38,7 +38,7 @@ export default async (req) => {
   
       if (
         typeof orderCode !== 'string' ||
-!/^AFK-\d{16}$/.test(orderCode) ||
+        !/^AFK-\d{12}$/.test(orderCode) ||
         !robloxUsername ||
         typeof robloxUsername !== 'string' ||
         !packages.includes(Number(packageRobux))
